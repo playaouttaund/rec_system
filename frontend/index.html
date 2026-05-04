@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Рекомендательный каталог</title>
+  <style>
+    :root { --text:#132033; --muted:#41506a; --stroke:rgba(255,255,255,.42); --glass:rgba(255,255,255,.24); --glass-strong:rgba(255,255,255,.36); }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, sans-serif; min-height:100vh; color:var(--text); background:linear-gradient(120deg,#a1c4fd 0%,#c2e9fb 100%); }
+    .container { max-width:1280px; margin:18px auto; padding:0 16px 32px; }
+    .glass { background:var(--glass); border:1px solid var(--stroke); border-radius:16px; backdrop-filter: blur(10px); box-shadow:0 10px 30px rgba(13,34,68,.2); }
+    .panel { padding:14px; }
+    .status { color:var(--muted); font-size:13px; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    button, select, input { border:1px solid var(--stroke); border-radius:10px; padding:9px 10px; background:var(--glass-strong); color:var(--text); }
+    button { cursor:pointer; }
+    .danger { background:rgba(222,60,95,.15); border-color:rgba(222,60,95,.45); color:#7b1734; }
+    .layout { display:grid; gap:12px; grid-template-columns:3fr 1fr; }
+    .left-col, .right-col { display:grid; gap:12px; align-items:start; }
+    @media (max-width: 980px) { .layout { grid-template-columns:1fr; } }
+    .product-grid { display:grid; gap:12px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+    @media (max-width: 980px) { .product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width: 720px) { .product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .product-card { background:var(--glass-strong); border:1px solid var(--stroke); border-radius:14px; overflow:hidden; cursor:pointer; }
+    .product-card:hover { transform: translateY(-2px); transition:.12s; }
+    .product-image { aspect-ratio: 3/2; font-size:52px; display:grid; place-items:center; background:linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,.16)); }
+    .card-body { padding:12px; display:grid; gap:8px; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .like.liked { color:#7b1734; background:rgba(222,60,95,.17); border-color:rgba(222,60,95,.45); }
+    .buy.purchased { color:#fff; background:#198754; border-color:#198754; }
+    .history-list { display:grid; gap:8px; }
+    .history-item { display:flex; justify-content:space-between; gap:10px; align-items:center; border:1px solid var(--stroke); border-radius:10px; padding:9px 10px; background:rgba(255,255,255,.32); }
+    .login-wrap { max-width:380px; margin:80px auto; }
+    .hidden { display:none !important; }
+    .charts { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    @media (max-width: 900px){ .charts{ grid-template-columns:1fr; } }
+    .chart { border:1px solid var(--stroke); border-radius:12px; padding:10px; background:rgba(255,255,255,.26); }
+    .bar-row { display:grid; grid-template-columns:130px 1fr 52px; align-items:center; gap:8px; margin:6px 0; font-size:12px; }
+    .bar-row > :first-child { white-space:normal; overflow-wrap:anywhere; word-break:break-word; line-height:1.2; }
+    .bar { height:10px; border-radius:999px; background:rgba(46,123,255,.22); overflow:hidden; }
+    .bar-fill { height:100%; background:#2e7bff; }
+    .top-title { margin:0 0 8px; font-size:18px; }
+    .bar-fill-view { background:#5b8cff; }
+    .bar-fill-like { background:#e76f9f; }
+    .bar-fill-purchase { background:#1fa35b; }
+    #recommendations-container { max-height: 68vh; overflow-y: auto; padding-right: 4px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section id="login-view" class="glass panel login-wrap">
+      <h2 class="top-title">Вход</h2>
+      <div class="row" style="display:grid;gap:8px;">
+        <input id="login-username" placeholder="Логин (admin или user1)" />
+        <input id="login-password" type="password" placeholder="Пароль (admin123 или user1)" />
+        <button id="login-btn">Войти</button>
+      </div>
+      <div id="login-status" class="status" style="margin-top:8px;">Для админа: admin/admin123</div>
+    </section>
+
+    <section id="user-app" class="hidden">
+      <header class="glass panel row" style="justify-content:space-between; margin-bottom:12px;">
+        <div id="user-caption" class="status"></div>
+        <div class="row"><button id="open-history-btn">История</button><button id="logout-btn">Выйти</button></div>
+      </header>
+      <div id="main-view" class="layout">
+        <section class="left-col">
+          <div class="glass panel">
+            <h2 class="top-title">Каталог</h2>
+            <div id="catalog-status" class="status">Загрузка...</div>
+            <div id="catalog-grid" class="product-grid" style="margin-top:10px;"></div>
+          </div>
+        </section>
+        <aside class="right-col">
+          <div class="glass panel">
+            <h2 class="top-title">Рекомендации</h2>
+            <div class="row">
+              <label for="recommendation-category-filter" class="status">Категория:</label>
+              <select id="recommendation-category-filter"><option value="all">Все</option></select>
+            </div>
+            <div id="recommendations-status" class="status">Обновляем...</div>
+            <div id="recommendations-container" style="display:grid; gap:10px; margin-top:10px;"></div>
+          </div>
+        </aside>
+      </div>
+
+      <div id="history-view" class="glass panel hidden">
+        <div class="row" style="justify-content:space-between;">
+          <h2 class="top-title" style="margin:0;">История пользователя</h2>
+          <button id="back-to-main-btn">Назад</button>
+        </div>
+        <div class="row" style="justify-content:space-between; margin:8px 0;">
+          <div class="row">
+            <label for="history-filter" class="status">Показывать:</label>
+            <select id="history-filter">
+              <option value="all">Все действия</option>
+              <option value="purchase">Покупки</option>
+              <option value="like">Лайки</option>
+              <option value="view">Просмотры</option>
+            </select>
+          </div>
+          <button id="clear-history-btn" class="danger">Удалить всю историю</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+
+      <div id="product-view" class="glass panel hidden">
+        <div class="row" style="justify-content:space-between;">
+          <h2 class="top-title" style="margin:0;">Карточка товара</h2>
+          <button id="back-from-product-btn">Назад</button>
+        </div>
+        <div id="product-view-content"></div>
+      </div>
+    </section>
+
+    <section id="admin-app" class="hidden">
+      <header class="glass panel row" style="justify-content:space-between; margin-bottom:12px;">
+        <h2 class="top-title" style="margin:0;">Панель администратора</h2>
+        <button id="admin-logout-btn">Выйти</button>
+      </header>
+      <div class="glass panel">
+        <div class="row" style="justify-content:space-between;">
+          <div id="admin-status" class="status">Загрузка статистики...</div>
+          <div class="row">
+            <label for="admin-user-filter" class="status">Пользователь:</label>
+            <select id="admin-user-filter"><option value="all">Все пользователи</option></select>
+            <button id="refresh-admin-btn">Обновить</button>
+          </div>
+        </div>
+        <div id="admin-kpi" class="row" style="margin:10px 0;"></div>
+        <div class="charts">
+          <div class="chart"><h3 style="margin:0 0 8px;">Кто больше купил</h3><div id="buyers-chart"></div></div>
+          <div class="chart"><h3 style="margin:0 0 8px;">Какие товары покупают чаще</h3><div id="products-chart"></div></div>
+          <div class="chart"><h3 style="margin:0 0 8px;">Покупки по категориям</h3><div id="category-chart"></div></div>
+          <div class="chart"><h3 style="margin:0 0 8px;">Самые просматриваемые товары</h3><div id="views-chart"></div></div>
+          <div class="chart"><h3 style="margin:0 0 8px;">Структура действий</h3><div id="interaction-mix-chart"></div></div>
+          <div class="chart"><h3 style="margin:0 0 8px;">Активность по дням (14 дней)</h3><div id="activity-chart"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000/api/v1" : "/api/v1";
+    const state = { token:null, role:null, userId:null, products:[], productsById:{}, actions:new Map(), lastRec:null };
+    const $ = (id) => document.getElementById(id);
+
+    async function fetchJson(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      const resp = await fetch(url, { ...options, headers });
+      if (!resp.ok) throw new Error(`API ${resp.status}: ${await resp.text()}`);
+      return resp.json();
+    }
+    const money = (v) => new Intl.NumberFormat("ru-RU", { style:"currency", currency:"RUB", maximumFractionDigits:2 }).format(Number(v || 0));
+    function emoji(category) { return ({ "Фигурка":"🧸","Футболка":"👕","Книга":"📚","Постер":"🖼️","Кружка":"☕","Худи":"🧥","Комикс":"🦸","3D-очки":"🥽","Рюкзак":"🎒","Наушники":"🎧","Лампа":"💡","Клавиатура":"⌨️","Коврик для мыши":"🖱️","Набор стикеров":"🏷️","Настольная игра":"🎲" }[category] || "🛍️"); }
+    function show(id){ ["login-view","user-app","admin-app","history-view","product-view"].forEach(x=>$(x).classList.add("hidden")); $(id).classList.remove("hidden"); }
+
+    function getFlags(productId){ return state.actions.get(Number(productId)) || { liked:false, purchased:false }; }
+    async function postInteraction(productId, type){
+      await fetchJson(`${API_BASE}/interactions`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ user_id:state.userId, product_id:Number(productId), interaction_type:type }) });
+    }
+    async function refreshActionState(){
+      const history = await fetchJson(`${API_BASE}/users/${state.userId}/history?interaction_type=all`);
+      const byProduct = new Map();
+      (history.items || []).forEach((x)=> {
+        const pid = Number(x.product_id);
+        const prev = byProduct.get(pid) || { liked:false, purchased:false };
+        if (x.interaction_type === "like") prev.liked = true;
+        if (x.interaction_type === "purchase") prev.purchased = true;
+        byProduct.set(pid, prev);
+      });
+      state.actions = byProduct;
+    }
+    async function removeLatest(productId, type){
+      const history = await fetchJson(`${API_BASE}/users/${state.userId}/history?interaction_type=${type}`);
+      const row = (history.items || []).find((x)=> Number(x.product_id) === Number(productId));
+      if (!row) return;
+      await fetchJson(`${API_BASE}/interactions/${row.id}`, { method:"DELETE" });
+    }
+
+    function makeCard(product, compact=false){
+      const card = document.createElement("div");
+      card.className = "product-card";
+      const flags = getFlags(product.id);
+      card.innerHTML = `
+        <div class="product-image">${emoji(product.category)}</div>
+        <div class="card-body">
+          <strong>${product.name}</strong>
+          <div class="status">${product.category} • ${product.franchise}</div>
+          <div>${compact ? money(product.price) : `ID: ${product.id} • ${money(product.price)}`}</div>
+          <div class="actions">
+            <button class="like ${flags.liked ? "liked" : ""}">${flags.liked ? "Убрать лайк" : "Лайк"}</button>
+            <button class="buy ${flags.purchased ? "purchased" : ""}">${flags.purchased ? "Вернуть" : "Купить"}</button>
+          </div>
+        </div>
+      `;
+      const [likeBtn, buyBtn] = card.querySelectorAll("button");
+      likeBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const current = getFlags(product.id);
+        current.liked ? await removeLatest(product.id, "like") : await postInteraction(product.id, "like");
+        await refreshAllUserData();
+      });
+      buyBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const current = getFlags(product.id);
+        current.purchased ? await removeLatest(product.id, "purchase") : await postInteraction(product.id, "purchase");
+        await refreshAllUserData();
+      });
+      card.addEventListener("click", () => openProduct(product.id));
+      return card;
+    }
+
+    function renderBars(targetId, rows, labelKey, valueKey, fillClass = ""){
+      const container = $(targetId);
+      container.innerHTML = "";
+      if (!rows.length) { container.innerHTML = `<div class="status">Пока нет данных</div>`; return; }
+      const max = Math.max(...rows.map((x)=> Number(x[valueKey] || 0)), 1);
+      rows.forEach((row) => {
+        const val = Number(row[valueKey] || 0);
+        const line = document.createElement("div");
+        line.className = "bar-row";
+        line.innerHTML = `<div title="${row[labelKey]}">${String(row[labelKey])}</div><div class="bar"><div class="bar-fill ${fillClass}" style="width:${Math.round((val/max)*100)}%"></div></div><div>${val}</div>`;
+        container.appendChild(line);
+      });
+    }
+
+    function renderInteractionMix(stats){
+      const rows = [
+        { label: "Просмотры", value: Number(stats?.view || 0), cls: "bar-fill-view" },
+        { label: "Лайки", value: Number(stats?.like || 0), cls: "bar-fill-like" },
+        { label: "Покупки", value: Number(stats?.purchase || 0), cls: "bar-fill-purchase" },
+      ];
+      const max = Math.max(...rows.map((x) => x.value), 1);
+      const container = $("interaction-mix-chart");
+      container.innerHTML = "";
+      rows.forEach((row) => {
+        const el = document.createElement("div");
+        el.className = "bar-row";
+        el.innerHTML = `<div>${row.label}</div><div class="bar"><div class="bar-fill ${row.cls}" style="width:${Math.round((row.value/max)*100)}%"></div></div><div>${row.value}</div>`;
+        container.appendChild(el);
+      });
+    }
+
+    function renderActivityChart(activityRows){
+      const container = $("activity-chart");
+      container.innerHTML = "";
+      if (!activityRows?.length) { container.innerHTML = `<div class="status">Пока нет данных</div>`; return; }
+      const mapped = activityRows.map((row) => ({
+        date: row.date.slice(5),
+        total: Number(row.view || 0) + Number(row.like || 0) + Number(row.purchase || 0),
+        view: Number(row.view || 0),
+        like: Number(row.like || 0),
+        purchase: Number(row.purchase || 0),
+      }));
+      const max = Math.max(...mapped.map((x) => x.total), 1);
+      mapped.forEach((row) => {
+        const el = document.createElement("div");
+        el.className = "bar-row";
+        el.innerHTML = `<div>${row.date}</div><div class="bar"><div class="bar-fill" style="width:${Math.round((row.total/max)*100)}%"></div></div><div>${row.total}</div>`;
+        container.appendChild(el);
+      });
+    }
+
+    async function initAdminUserFilter(){
+      const users = await fetchJson(`${API_BASE}/users`);
+      const select = $("admin-user-filter");
+      const current = select.value || "all";
+      select.innerHTML = `<option value="all">Все пользователи</option>` + users.map((u)=> `<option value="${u.id}">Пользователь #${u.id}</option>`).join("");
+      if ([...select.options].some((x)=> x.value === current)) select.value = current;
+    }
+
+    async function loadAdminStats(){
+      $("admin-status").textContent = "Загрузка статистики...";
+      const selectedUserId = $("admin-user-filter").value;
+      const scopeQuery = selectedUserId && selectedUserId !== "all" ? `?user_id=${selectedUserId}` : "";
+      const stats = await fetchJson(`${API_BASE}/admin/stats${scopeQuery}`);
+      $("admin-kpi").innerHTML = `
+        <div class="glass panel">Просмотры: <strong>${stats.totals.views}</strong></div>
+        <div class="glass panel">Лайки: <strong>${stats.totals.likes}</strong></div>
+        <div class="glass panel">Покупки: <strong>${stats.totals.purchases}</strong></div>
+        <div class="glass panel">Выручка: <strong>${money(stats.totals.revenue)}</strong></div>
+      `;
+      renderBars("buyers-chart", stats.top_buyers, "user_id", "purchase_count");
+      renderBars("products-chart", stats.top_products, "product_name", "purchase_count");
+      renderBars("category-chart", stats.purchases_by_category, "category", "purchase_count");
+      renderBars("views-chart", stats.top_viewed_products || [], "product_name", "view_count", "bar-fill-view");
+      renderInteractionMix(stats.interactions_by_type || {});
+      renderActivityChart(stats.activity_by_day || []);
+      $("admin-status").textContent = selectedUserId && selectedUserId !== "all"
+        ? `Статистика по пользователю #${selectedUserId}.`
+        : "Статистика по всем пользователям.";
+    }
+
+    async function renderRecommendations(){
+      $("recommendations-container").innerHTML = "";
+      const rec = await fetchJson(`${API_BASE}/recommendations/${state.userId}?limit=10`);
+      state.lastRec = rec;
+      const catSelect = $("recommendation-category-filter");
+      const current = catSelect.value || "all";
+      const categories = [...new Set((rec.items || []).map((x)=> state.productsById[x.product_id]?.category).filter(Boolean))];
+      catSelect.innerHTML = `<option value="all">Все</option>` + categories.map((c)=> `<option value="${c}">${c}</option>`).join("");
+      if ([...catSelect.options].some((x)=>x.value===current)) catSelect.value = current;
+      const filtered = (rec.items || []).filter((x)=> catSelect.value==="all" || state.productsById[x.product_id]?.category===catSelect.value);
+      filtered.forEach((r)=> {
+        const product = state.productsById[r.product_id];
+        if (!product) return;
+        const card = makeCard(product, true);
+        $("recommendations-container").appendChild(card);
+      });
+      $("recommendations-status").textContent = `Рекомендаций: ${filtered.length}`;
+    }
+
+    async function loadCatalog(){
+      $("catalog-grid").innerHTML = "";
+      const products = await fetchJson(`${API_BASE}/products?limit=500&offset=0`);
+      state.products = products;
+      state.productsById = Object.fromEntries(products.map((p)=> [p.id, p]));
+      products.forEach((p)=> $("catalog-grid").appendChild(makeCard(p, false)));
+      $("catalog-status").textContent = `Товаров: ${products.length}`;
+    }
+
+    async function loadHistory(){
+      const filter = $("history-filter").value || "all";
+      const data = await fetchJson(`${API_BASE}/users/${state.userId}/history?interaction_type=${filter}`);
+      const list = $("history-list");
+      list.innerHTML = "";
+      if (!(data.items || []).length) { list.innerHTML = `<div class="status">История пуста</div>`; return; }
+      data.items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        row.innerHTML = `<div><strong>${item.product_name}</strong><div class="status">${item.interaction_type} • ${new Date(item.timestamp).toLocaleString("ru-RU")}</div></div><button>Удалить</button>`;
+        row.querySelector("button").addEventListener("click", async () => {
+          await fetchJson(`${API_BASE}/interactions/${item.id}`, { method:"DELETE" });
+          await refreshAllUserData();
+          await loadHistory();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    async function openProduct(productId){
+      await postInteraction(productId, "view");
+      const p = state.productsById[productId];
+      $("product-view-content").innerHTML = "";
+      const card = makeCard(p, false);
+      card.style.maxWidth = "520px";
+      card.style.cursor = "default";
+      card.onclick = null;
+      $("product-view-content").appendChild(card);
+      $("main-view").classList.add("hidden");
+      $("history-view").classList.add("hidden");
+      $("product-view").classList.remove("hidden");
+      await refreshAllUserData();
+    }
+
+    async function refreshAllUserData(){
+      await refreshActionState();
+      await loadCatalog();
+      await renderRecommendations();
+    }
+
+    async function login(){
+      $("login-status").textContent = "Проверка...";
+      const username = $("login-username").value.trim();
+      const password = $("login-password").value.trim();
+      try {
+        const result = await fetchJson(`${API_BASE}/auth/login`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ username, password }) });
+        state.token = result.token;
+        state.role = result.role;
+        state.userId = result.user_id;
+        if (result.role === "admin") {
+          show("admin-app");
+          await initAdminUserFilter();
+          await loadAdminStats();
+        } else {
+          $("user-caption").textContent = `Вошли как ${result.display_name}`;
+          show("user-app");
+          $("main-view").classList.remove("hidden");
+          await refreshAllUserData();
+        }
+      } catch (e) {
+        $("login-status").textContent = `Ошибка входа: ${e.message}`;
+      }
+    }
+
+    function logout(){
+      state.token = null; state.role = null; state.userId = null; state.products = []; state.productsById = {}; state.actions = new Map();
+      show("login-view");
+      $("login-status").textContent = "Вы вышли из системы.";
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      $("login-btn").addEventListener("click", login);
+      $("logout-btn").addEventListener("click", logout);
+      $("admin-logout-btn").addEventListener("click", logout);
+      $("refresh-admin-btn").addEventListener("click", loadAdminStats);
+      $("admin-user-filter").addEventListener("change", loadAdminStats);
+      $("recommendation-category-filter").addEventListener("change", renderRecommendations);
+      $("open-history-btn").addEventListener("click", async () => { $("main-view").classList.add("hidden"); $("product-view").classList.add("hidden"); $("history-view").classList.remove("hidden"); await loadHistory(); });
+      $("back-to-main-btn").addEventListener("click", async () => { $("history-view").classList.add("hidden"); $("product-view").classList.add("hidden"); $("main-view").classList.remove("hidden"); await refreshAllUserData(); });
+      $("back-from-product-btn").addEventListener("click", async () => { $("product-view").classList.add("hidden"); $("main-view").classList.remove("hidden"); await refreshAllUserData(); });
+      $("history-filter").addEventListener("change", loadHistory);
+      $("clear-history-btn").addEventListener("click", async () => {
+        if (!state.userId) return;
+        if (!confirm("Удалить всю историю?")) return;
+        await fetchJson(`${API_BASE}/users/${state.userId}/history`, { method:"DELETE" });
+        await refreshAllUserData();
+        await loadHistory();
+      });
+    });
+  </script>
+</body>
+</html>

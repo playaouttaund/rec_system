@@ -1,0 +1,48 @@
+.env
+.env.*
+!.env.example
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test / coverage / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# Local virtual env
+.venv/
+venv/
+
+# Model artifacts (keep folder, ignore contents)
+model_artifacts/**
+!model_artifacts/.gitkeep
+artifacts/**
+!artifacts/.gitkeep
+models/**
+!models/.gitkeep
+checkpoints/**
+!checkpoints/.gitkeep
+
+# Data artifacts
+*.csv
+
+# Images
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+
+# VKR application description
+VKR_APPLICATION_DESCRIPTION.txt
