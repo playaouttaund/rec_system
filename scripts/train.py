@@ -41,6 +41,7 @@ def build_content_features(products_df: pd.DataFrame):
     products_df = products_df.copy()
     products_df["text"] = (
         products_df["name"].fillna("") + " " +
+        products_df["description"].fillna("") + " " +
         products_df["category"].fillna("") + " " +
         products_df["franchise"].fillna("")
     )
@@ -85,6 +86,7 @@ def main() -> None:
     products_df = pd.DataFrame([{
         "id": p.id,
         "name": p.name,
+        "description": p.description,
         "category": p.category,
         "franchise": p.franchise,
         "price": p.price,

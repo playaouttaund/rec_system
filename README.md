@@ -36,10 +36,10 @@
 
 Таблицы:
 
-- `users(id)`
+- `users(id, username, hashed_password, role)`
 - `categories(id, name)`
 - `franchises(id, name)`
-- `products(id, name, price, category_id, franchise_id)`
+- `products(id, name, description, price, category_id, franchise_id)`
 - `interactions(id, user_id, product_id, interaction_type, timestamp)`
 
 Индексы:
@@ -56,8 +56,11 @@
 
 - `POST /auth/login`
   - body: `{ "username": "...", "password": "..." }`
-  - админ: `admin / admin123`
-  - пользователь: `user{id} / user{id}` (пример `user1 / user1`)
+- `POST /auth/register`
+  - body: `{ "username": "...", "password": "..." }`
+  - создает пользователя с ролью `user`
+  - пароль сохраняется в `users.hashed_password` (bcrypt через `passlib`)
+  - админ по умолчанию: `admin / admin123`
 
 ### Пользователи и товары
 
@@ -103,6 +106,58 @@ DATABASE_URL="postgresql://recsys_user:StrongPass123!@localhost:5432/recsys_db"
 CREATE ROLE recsys_user WITH LOGIN PASSWORD 'StrongPass123!';
 CREATE DATABASE recsys_db OWNER recsys_user;
 GRANT ALL PRIVILEGES ON DATABASE recsys_db TO recsys_user;
+```
+
+```sql
+-- USERS
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    hashed_password VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL CHECK (role IN ('user', 'admin'))
+);
+
+-- CATEGORIES
+CREATE TABLE categories (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
+);
+
+-- FRANCHISES
+CREATE TABLE franchises (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL
+);
+
+-- PRODUCTS
+CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    price DECIMAL(10, 2) NOT NULL CHECK (price >= 0),
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    franchise_id INTEGER REFERENCES franchises(id) ON DELETE SET NULL
+);
+
+-- INTERACTIONS
+CREATE TABLE interactions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    interaction_type VARCHAR(20) NOT NULL CHECK (interaction_type IN ('view', 'like', 'purchase')),
+    timestamp TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+```sql
+-- interactions
+CREATE INDEX idx_interactions_user_id ON interactions(user_id);
+CREATE INDEX idx_interactions_product_id ON interactions(product_id);
+CREATE INDEX idx_interactions_timestamp ON interactions(timestamp);
+
+-- products
+CREATE INDEX idx_products_category_id ON products(category_id);
+CREATE INDEX idx_products_franchise_id ON products(franchise_id);
 ```
 
 Проверка подключения:

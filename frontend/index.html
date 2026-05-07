@@ -52,11 +52,14 @@
     <section id="login-view" class="glass panel login-wrap">
       <h2 class="top-title">Вход</h2>
       <div class="row" style="display:grid;gap:8px;">
-        <input id="login-username" placeholder="Логин (admin или user1)" />
-        <input id="login-password" type="password" placeholder="Пароль (admin123 или user1)" />
-        <button id="login-btn">Войти</button>
+        <input id="login-username" placeholder="Логин" />
+        <input id="login-password" type="password" placeholder="Пароль" />
+        <div class="row">
+          <button id="login-btn">Войти</button>
+          <button id="register-btn" type="button">Регистрация</button>
+        </div>
       </div>
-      <div id="login-status" class="status" style="margin-top:8px;">Для админа: admin/admin123</div>
+      <div id="login-status" class="status" style="margin-top:8px;">Для админа: admin/admin123. Для пользователя: нажмите "Регистрация".</div>
     </section>
 
     <section id="user-app" class="hidden">
@@ -386,6 +389,26 @@
       }
     }
 
+    async function registerUser(){
+      $("login-status").textContent = "Регистрация...";
+      const username = $("login-username").value.trim();
+      const password = $("login-password").value.trim();
+      if (!username || !password) {
+        $("login-status").textContent = "Введите логин и пароль для регистрации.";
+        return;
+      }
+      try {
+        const result = await fetchJson(`${API_BASE}/auth/register`, {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ username, password }),
+        });
+        $("login-status").textContent = `Пользователь ${result.username} зарегистрирован. Теперь выполните вход.`;
+      } catch (e) {
+        $("login-status").textContent = `Ошибка регистрации: ${e.message}`;
+      }
+    }
+
     function logout(){
       state.token = null; state.role = null; state.userId = null; state.products = []; state.productsById = {}; state.actions = new Map();
       show("login-view");
@@ -394,6 +417,7 @@
 
     document.addEventListener("DOMContentLoaded", () => {
       $("login-btn").addEventListener("click", login);
+      $("register-btn").addEventListener("click", registerUser);
       $("logout-btn").addEventListener("click", logout);
       $("admin-logout-btn").addEventListener("click", logout);
       $("refresh-admin-btn").addEventListener("click", loadAdminStats);

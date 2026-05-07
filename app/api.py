@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from . import schemas, models
 from .database import get_db, get_products, get_users, delete_interaction_by_id, delete_user_history
+from .security import hash_password, verify_password
 from .service import RecommendationService
 
 router = APIRouter()
@@ -44,40 +45,36 @@ def _require_admin(authorization: str | None) -> dict:
 @router.post("/auth/login", response_model=schemas.LoginResponse)
 def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
     username = payload.username.strip()
-    password = payload.password.strip()
-
-    if username == "admin":
-        if password != "admin123":
-            raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-        token_payload = {"role": "admin", "username": "admin"}
-        return {
-            "token": _build_token(token_payload),
-            "role": "admin",
-            "user_id": None,
-            "display_name": "Администратор",
-        }
-
-    if not username.startswith("user"):
+    password = payload.password
+    user = db.query(models.User).filter(models.User.username == username).first()
+    if user is None or not verify_password(password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-    suffix = username[4:]
-    if not suffix.isdigit():
-        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-    user_id = int(suffix)
-    expected_password = f"user{user_id}"
-    if password != expected_password:
-        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-
-    user_exists = db.query(models.User.id).filter(models.User.id == user_id).first()
-    if not user_exists:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-
-    token_payload = {"role": "user", "user_id": user_id, "username": username}
+    token_payload = {"role": user.role, "user_id": user.id, "username": user.username}
+    display_name = "Администратор" if user.role == "admin" else user.username
     return {
         "token": _build_token(token_payload),
-        "role": "user",
-        "user_id": user_id,
-        "display_name": f"Пользователь #{user_id}",
+        "role": user.role,
+        "user_id": user.id,
+        "display_name": display_name,
     }
+
+
+@router.post("/auth/register", response_model=schemas.RegisterResponse)
+def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)):
+    username = payload.username.strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="Логин не может быть пустым")
+    if db.query(models.User.id).filter(models.User.username == username).first():
+        raise HTTPException(status_code=409, detail="Пользователь с таким логином уже существует")
+    user = models.User(
+        username=username,
+        hashed_password=hash_password(payload.password),
+        role="user",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return {"message": "Пользователь зарегистрирован", "user_id": user.id, "username": user.username}
 
 
 @router.get("/recommendations/{user_id}", response_model=schemas.RecommendationsResponse)

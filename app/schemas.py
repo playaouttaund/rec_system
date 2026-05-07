@@ -7,11 +7,22 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+    password: str = Field(min_length=6, max_length=128)
+
+
 class LoginResponse(BaseModel):
     token: str
     role: str
     user_id: int | None = None
     display_name: str
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    user_id: int
+    username: str
 
 
 class AdminStatsResponse(BaseModel):
@@ -41,6 +52,7 @@ class RecommendationsResponse(BaseModel):
 class ProductInfo(BaseModel):
     id: int
     name: str
+    description: str | None = None
     category: str
     franchise: str
     price: float
@@ -51,6 +63,8 @@ class ProductInfo(BaseModel):
 
 class UserInfo(BaseModel):
     id: int
+    username: str
+    role: str
 
     class Config:
         from_attributes = True

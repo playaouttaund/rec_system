@@ -7,6 +7,7 @@ import datetime
 from sqlalchemy.orm import Session
 from app.database import SessionLocal, engine, Base
 from app.models import User, Product, Interaction, Category, Franchise
+from app.security import hash_password
 from tqdm import tqdm
 
 # Константы генерации данных.
@@ -57,6 +58,12 @@ ADJECTIVES = [
     "Ретро",
     "Подарочный",
 ]
+DESCRIPTORS = [
+    "Оригинальный мерч с детализированным дизайном и качественными материалами.",
+    "Подходит для коллекции, подарка и повседневного использования.",
+    "Лимитированная серия с узнаваемой символикой франшизы.",
+    "Практичный аксессуар для фанатов поп-культуры и гейминга.",
+]
 
 
 def populate():
@@ -70,19 +77,17 @@ def populate():
         print("PostgreSQL is unavailable or DATABASE_URL configuration is invalid.")
         return
 
-    print("Creating tables...")
+    print("Recreating tables...")
+    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     db: Session = SessionLocal()
-    print("Tables created. Deleting old data...")
-    db.query(Interaction).delete()
-    db.query(Product).delete()
-    db.query(Category).delete()
-    db.query(Franchise).delete()
-    db.query(User).delete()
-    db.commit()
 
     print(f"Creating {NUM_USERS} new users...")
-    users = [User(id=i) for i in range(1, NUM_USERS + 1)]
+    users = [
+        User(username=f"user{i}", hashed_password=hash_password(f"user{i}"), role="user")
+        for i in range(1, NUM_USERS + 1)
+    ]
+    users.append(User(username="admin", hashed_password=hash_password("admin123"), role="admin"))
     db.bulk_save_objects(users)
     db.commit()
 
@@ -109,6 +114,7 @@ def populate():
             Product(
                 id=i,
                 name=name,
+                description=random.choice(DESCRIPTORS),
                 price=price,
                 category_id=category_by_name[category].id,
                 franchise_id=franchise_by_name[franchise].id,
